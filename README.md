@@ -23,7 +23,7 @@ This is a production-ready, containerized backend system designed to manage and 
 2. **Docker Orchestration (One-Command-Setup):**
    Run the following to instantiate both the application backend and Postgres database container:
    ```bash
-   docker-compose up --build
+   docker-compose up
    ```
    *Note: Upon first launch, the `db` layer executes root SQL scripts located in `/seeds` to idempotently generate 100,000+ mock users.*
 
