@@ -32,14 +32,21 @@ public class ExportController {
         this.watermarkRepository = watermarkRepository;
     }
 
+    // Restrict consumer IDs to safe characters to prevent path traversal and log injection
+    private String sanitizeConsumerId(String consumerId) {
+        if (consumerId == null) return "unknown";
+        return consumerId.replaceAll("[^a-zA-Z0-9_\\-]", "_");
+    }
+
     @PostMapping("/full")
     public ResponseEntity<ExportResponse> triggerFullExport(
             @RequestHeader(value = "X-Consumer-ID", required = true) String consumerId) {
+        String safeConsumerId = sanitizeConsumerId(consumerId);
         String jobId = UUID.randomUUID().toString();
         String timestamp = ZonedDateTime.now(ZoneId.of("UTC")).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        String filename = "full_" + consumerId + "_" + timestamp + ".csv";
+        String filename = "full_" + safeConsumerId + "_" + timestamp + ".csv";
 
-        exportService.processFullExportAsync(jobId, consumerId, filename);
+        exportService.processFullExportAsync(jobId, safeConsumerId, filename);
 
         ExportResponse response = new ExportResponse(jobId, "started", "full", filename);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
@@ -48,11 +55,12 @@ public class ExportController {
     @PostMapping("/incremental")
     public ResponseEntity<ExportResponse> triggerIncrementalExport(
             @RequestHeader(value = "X-Consumer-ID", required = true) String consumerId) {
+        String safeConsumerId = sanitizeConsumerId(consumerId);
         String jobId = UUID.randomUUID().toString();
         String timestamp = ZonedDateTime.now(ZoneId.of("UTC")).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        String filename = "incremental_" + consumerId + "_" + timestamp + ".csv";
+        String filename = "incremental_" + safeConsumerId + "_" + timestamp + ".csv";
 
-        exportService.processIncrementalExportAsync(jobId, consumerId, filename);
+        exportService.processIncrementalExportAsync(jobId, safeConsumerId, filename);
 
         ExportResponse response = new ExportResponse(jobId, "started", "incremental", filename);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
@@ -61,11 +69,12 @@ public class ExportController {
     @PostMapping("/delta")
     public ResponseEntity<ExportResponse> triggerDeltaExport(
             @RequestHeader(value = "X-Consumer-ID", required = true) String consumerId) {
+        String safeConsumerId = sanitizeConsumerId(consumerId);
         String jobId = UUID.randomUUID().toString();
         String timestamp = ZonedDateTime.now(ZoneId.of("UTC")).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        String filename = "delta_" + consumerId + "_" + timestamp + ".csv";
+        String filename = "delta_" + safeConsumerId + "_" + timestamp + ".csv";
 
-        exportService.processDeltaExportAsync(jobId, consumerId, filename);
+        exportService.processDeltaExportAsync(jobId, safeConsumerId, filename);
 
         ExportResponse response = new ExportResponse(jobId, "started", "delta", filename);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);

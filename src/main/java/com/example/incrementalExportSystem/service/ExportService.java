@@ -41,16 +41,32 @@ public class ExportService {
         }
     }
 
+    // Resolves fileName safely within outputDir; throws if path escapes the directory
+    private Path resolveOutputPath(String fileName) throws Exception {
+        Path base = Paths.get(this.outputDir).toAbsolutePath().normalize();
+        Path resolved = base.resolve(fileName).normalize();
+        if (!resolved.startsWith(base)) {
+            throw new SecurityException("Path traversal detected in fileName: " + fileName);
+        }
+        return resolved;
+    }
+
+    // Strip newlines/carriage-returns to neutralise log injection
+    private String sanitizeForLog(String value) {
+        if (value == null) return "";
+        return value.replaceAll("[\\r\\n]", "_");
+    }
+
     @Async
     @Transactional
     public void processFullExportAsync(String jobId, String consumerId, String fileName) {
         logger.info(
                 "{\"event\": \"Export job started\", \"jobId\": \"{}\", \"consumerId\": \"{}\", \"exportType\": \"full\"}",
-                jobId, consumerId);
+                sanitizeForLog(jobId), sanitizeForLog(consumerId));
         long startTime = System.currentTimeMillis();
 
         try {
-            Path filePath = Paths.get(this.outputDir + fileName);
+            Path filePath = resolveOutputPath(fileName);
             int rowsExported = 0;
             ZonedDateTime maxUpdatedAt = null;
 
@@ -78,9 +94,9 @@ public class ExportService {
             long duration = System.currentTimeMillis() - startTime;
             logger.info(
                     "{\"event\": \"Export job completed\", \"jobId\": \"{}\", \"rowsExported\": {}, \"durationMs\": {}}",
-                    jobId, rowsExported, duration);
+                    sanitizeForLog(jobId), rowsExported, duration);
         } catch (Exception e) {
-            logger.error("{\"event\": \"Export job failed\", \"jobId\": \"{}\", \"error\": \"{}\"}", jobId,
+            logger.error("{\"event\": \"Export job failed\", \"jobId\": \"{}\", \"error\": \"{}\"}", sanitizeForLog(jobId),
                     e.getMessage(), e);
         }
     }
@@ -90,14 +106,14 @@ public class ExportService {
     public void processIncrementalExportAsync(String jobId, String consumerId, String fileName) {
         logger.info(
                 "{\"event\": \"Export job started\", \"jobId\": \"{}\", \"consumerId\": \"{}\", \"exportType\": \"incremental\"}",
-                jobId, consumerId);
+                sanitizeForLog(jobId), sanitizeForLog(consumerId));
         long startTime = System.currentTimeMillis();
 
         try {
             Watermark wm = getOrCreateWatermark(consumerId);
             ZonedDateTime lastExportedAt = wm.getLastExportedAt();
 
-            Path filePath = Paths.get(this.outputDir + fileName);
+            Path filePath = resolveOutputPath(fileName);
             int rowsExported = 0;
             ZonedDateTime maxUpdatedAt = lastExportedAt;
 
@@ -125,9 +141,9 @@ public class ExportService {
             long duration = System.currentTimeMillis() - startTime;
             logger.info(
                     "{\"event\": \"Export job completed\", \"jobId\": \"{}\", \"rowsExported\": {}, \"durationMs\": {}}",
-                    jobId, rowsExported, duration);
+                    sanitizeForLog(jobId), rowsExported, duration);
         } catch (Exception e) {
-            logger.error("{\"event\": \"Export job failed\", \"jobId\": \"{}\", \"error\": \"{}\"}", jobId,
+            logger.error("{\"event\": \"Export job failed\", \"jobId\": \"{}\", \"error\": \"{}\"}", sanitizeForLog(jobId),
                     e.getMessage(), e);
         }
     }
@@ -137,14 +153,14 @@ public class ExportService {
     public void processDeltaExportAsync(String jobId, String consumerId, String fileName) {
         logger.info(
                 "{\"event\": \"Export job started\", \"jobId\": \"{}\", \"consumerId\": \"{}\", \"exportType\": \"delta\"}",
-                jobId, consumerId);
+                sanitizeForLog(jobId), sanitizeForLog(consumerId));
         long startTime = System.currentTimeMillis();
 
         try {
             Watermark wm = getOrCreateWatermark(consumerId);
             ZonedDateTime lastExportedAt = wm.getLastExportedAt();
 
-            Path filePath = Paths.get(this.outputDir + fileName);
+            Path filePath = resolveOutputPath(fileName);
             int rowsExported = 0;
             ZonedDateTime maxUpdatedAt = lastExportedAt;
 
@@ -181,9 +197,9 @@ public class ExportService {
             long duration = System.currentTimeMillis() - startTime;
             logger.info(
                     "{\"event\": \"Export job completed\", \"jobId\": \"{}\", \"rowsExported\": {}, \"durationMs\": {}}",
-                    jobId, rowsExported, duration);
+                    sanitizeForLog(jobId), rowsExported, duration);
         } catch (Exception e) {
-            logger.error("{\"event\": \"Export job failed\", \"jobId\": \"{}\", \"error\": \"{}\"}", jobId,
+            logger.error("{\"event\": \"Export job failed\", \"jobId\": \"{}\", \"error\": \"{}\"}", sanitizeForLog(jobId),
                     e.getMessage(), e);
         }
     }
@@ -197,6 +213,10 @@ public class ExportService {
     private String escapeCsv(String value) {
         if (value == null)
             return "";
+        // Neutralise CSV formula injection: prefix dangerous leading characters
+        if (!value.isEmpty() && "=+-@".indexOf(value.charAt(0)) >= 0) {
+            value = "'" + value;
+        }
         value = value.replaceAll("\"", "\"\"");
         if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
             return "\"" + value + "\"";
