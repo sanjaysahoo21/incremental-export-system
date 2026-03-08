@@ -18,7 +18,7 @@ services:
         condition: service_healthy
       
   db:
-    image: postgres:13
+    image: postgres:15
     container_name: incremental_export_db
     environment:
       - POSTGRES_USER=${POSTGRES_USER}

@@ -11,7 +11,7 @@ CREATE TABLE users (
 CREATE INDEX idx_users_updated_at ON users(updated_at);
 
 CREATE TABLE watermarks (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     consumer_id VARCHAR(255) NOT NULL UNIQUE,
     last_exported_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
